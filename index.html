@@ -1,0 +1,798 @@
+const STRIPE_PUBLIC_KEY = 'pk_test_SUBSTITUI_PELA_TUA_CHAVE_PUBLICA';<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumière — Velas Aromáticas</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<!-- Stripe.js — carregado do servidor do Stripe (obrigatório para segurança) -->
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+  :root {
+    --cream:#f5f0e8;--warm-white:#faf8f4;--gold:#c9a84c;--gold-light:#e8d5a3;
+    --dark:#1a1611;--dark-mid:#2e2820;--brown:#6b5740;--muted:#9b8f7e;
+    --success:#4a7c59;--danger:#8b3a3a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Jost',sans-serif;background:var(--cream);color:var(--dark);min-height:100vh;}
+
+  nav{background:var(--dark);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:64px;position:sticky;top:0;z-index:200;}
+  .logo{font-family:'Cormorant Garamond',serif;font-size:1.6rem;font-weight:300;color:var(--gold);letter-spacing:0.2em;text-transform:uppercase;}
+  .logo span{font-style:italic;color:var(--gold-light);}
+  .nav-btn{background:none;border:none;color:var(--cream);font-family:'Jost',sans-serif;font-size:0.8rem;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;opacity:0.7;transition:opacity 0.2s;}
+  .nav-btn:hover,.nav-btn.active{opacity:1;color:var(--gold-light);}
+  .nav-right{display:flex;align-items:center;gap:1.5rem;}
+  .cart-btn{background:var(--gold);border:none;color:var(--dark);font-family:'Jost',sans-serif;font-size:0.75rem;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;padding:0.5rem 1.2rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;transition:background 0.2s;}
+  .cart-btn:hover{background:var(--gold-light);}
+  .cart-count{background:var(--dark);color:var(--gold);border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;}
+
+  .page{display:none;}.page.active{display:block;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  .hero{background:var(--dark-mid);min-height:340px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:3rem 2rem;position:relative;overflow:hidden;}
+  .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 60% 40%,rgba(201,168,76,0.12) 0%,transparent 65%);}
+  .hero-tag{font-size:0.7rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--gold);margin-bottom:1rem;}
+  .hero h1{font-family:'Cormorant Garamond',serif;font-size:clamp(2.5rem,6vw,4rem);font-weight:300;color:var(--warm-white);line-height:1.1;margin-bottom:0.8rem;}
+  .hero h1 em{font-style:italic;color:var(--gold-light);}
+  .hero p{color:var(--muted);font-size:0.9rem;letter-spacing:0.05em;max-width:400px;}
+
+  .section{padding:2.5rem 2rem;max-width:1200px;margin:0 auto;}
+  .section-title{font-family:'Cormorant Garamond',serif;font-size:1.5rem;font-weight:400;color:var(--dark);margin-bottom:0.3rem;}
+  .section-sub{font-size:0.75rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:2rem;}
+
+  .filters{display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:2rem;}
+  .filter-btn{background:none;border:1px solid var(--gold-light);color:var(--brown);padding:0.4rem 1rem;font-family:'Jost',sans-serif;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;}
+  .filter-btn:hover,.filter-btn.active{background:var(--gold);border-color:var(--gold);color:var(--dark);}
+
+  .products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1.5rem;}
+  .product-card{background:var(--warm-white);border:1px solid rgba(201,168,76,0.2);overflow:hidden;transition:transform 0.3s,box-shadow 0.3s;animation:fadeIn 0.4s ease forwards;}
+  .product-card:hover{transform:translateY(-4px);box-shadow:0 12px 32px rgba(0,0,0,0.08);}
+  .product-img{width:100%;height:200px;display:flex;align-items:center;justify-content:center;font-size:4rem;position:relative;}
+  .stock-badge{position:absolute;top:0.75rem;right:0.75rem;font-size:0.65rem;letter-spacing:0.1em;text-transform:uppercase;padding:0.25rem 0.6rem;font-weight:500;}
+  .stock-ok{background:rgba(74,124,89,0.15);color:var(--success);border:1px solid rgba(74,124,89,0.3);}
+  .stock-low{background:rgba(201,168,76,0.15);color:#a07820;border:1px solid rgba(201,168,76,0.4);}
+  .stock-out{background:rgba(139,58,58,0.15);color:var(--danger);border:1px solid rgba(139,58,58,0.3);}
+  .product-info{padding:1.2rem;}
+  .product-category{font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--gold);margin-bottom:0.3rem;}
+  .product-name{font-family:'Cormorant Garamond',serif;font-size:1.2rem;font-weight:400;margin-bottom:0.3rem;}
+  .product-desc{font-size:0.8rem;color:var(--muted);margin-bottom:1rem;line-height:1.5;}
+  .product-footer{display:flex;align-items:center;justify-content:space-between;}
+  .product-price{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:300;}
+  .product-price span{font-size:0.8rem;color:var(--muted);}
+  .add-btn{background:var(--dark);color:var(--gold-light);border:none;padding:0.5rem 1rem;font-family:'Jost',sans-serif;font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:background 0.2s;}
+  .add-btn:hover{background:var(--gold);color:var(--dark);}
+  .add-btn:disabled{background:#ccc;color:#999;cursor:not-allowed;}
+
+  .cart-layout{display:grid;grid-template-columns:1fr 340px;gap:2rem;align-items:start;}
+  @media(max-width:768px){.cart-layout,.checkout-layout{grid-template-columns:1fr;}}
+  .cart-items{display:flex;flex-direction:column;gap:1rem;}
+  .cart-item{background:var(--warm-white);border:1px solid rgba(201,168,76,0.2);padding:1.2rem;display:flex;align-items:center;gap:1rem;animation:fadeIn 0.3s ease;}
+  .cart-item-emoji{font-size:2.5rem;}
+  .cart-item-info{flex:1;}
+  .cart-item-name{font-family:'Cormorant Garamond',serif;font-size:1.1rem;margin-bottom:0.2rem;}
+  .cart-item-cat{font-size:0.7rem;color:var(--gold);letter-spacing:0.1em;text-transform:uppercase;}
+  .qty-control{display:flex;align-items:center;gap:0.5rem;margin-top:0.5rem;}
+  .qty-btn{background:var(--cream);border:1px solid var(--gold-light);width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;color:var(--dark);transition:background 0.2s;}
+  .qty-btn:hover{background:var(--gold-light);}
+  .qty-num{font-size:0.9rem;min-width:20px;text-align:center;}
+  .cart-item-price{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:300;text-align:right;}
+  .remove-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:0.25rem;transition:color 0.2s;}
+  .remove-btn:hover{color:var(--danger);}
+  .order-summary{background:var(--dark);color:var(--cream);padding:2rem;position:sticky;top:80px;}
+  .summary-title{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:300;color:var(--gold-light);margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid rgba(201,168,76,0.2);}
+  .summary-line{display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:0.75rem;color:rgba(245,240,232,0.7);}
+  .summary-total{display:flex;justify-content:space-between;font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:300;color:var(--gold-light);margin-top:1.2rem;padding-top:1rem;border-top:1px solid rgba(201,168,76,0.2);}
+  .coupon-area{margin:1.5rem 0;display:flex;gap:0.5rem;}
+  .coupon-input{flex:1;background:rgba(245,240,232,0.08);border:1px solid rgba(201,168,76,0.3);color:var(--cream);padding:0.6rem 0.8rem;font-family:'Jost',sans-serif;font-size:0.8rem;outline:none;}
+  .coupon-input::placeholder{color:rgba(245,240,232,0.3);}
+  .coupon-btn{background:rgba(201,168,76,0.2);border:1px solid var(--gold);color:var(--gold);padding:0.6rem 0.9rem;font-size:0.75rem;letter-spacing:0.1em;cursor:pointer;font-family:'Jost',sans-serif;transition:background 0.2s;}
+  .coupon-btn:hover{background:var(--gold);color:var(--dark);}
+  .checkout-btn{width:100%;background:var(--gold);border:none;color:var(--dark);padding:1rem;font-family:'Jost',sans-serif;font-size:0.8rem;font-weight:500;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;margin-top:1.5rem;transition:background 0.2s;}
+  .checkout-btn:hover{background:var(--gold-light);}
+  .empty-cart{text-align:center;padding:4rem 2rem;color:var(--muted);}
+  .empty-cart .big{font-size:3rem;margin-bottom:1rem;}
+  .empty-cart p{font-family:'Cormorant Garamond',serif;font-size:1.2rem;font-style:italic;}
+
+  /* CHECKOUT */
+  .checkout-layout{display:grid;grid-template-columns:1fr 320px;gap:2rem;align-items:start;}
+  .form-card{background:var(--warm-white);border:1px solid rgba(201,168,76,0.2);padding:2rem;margin-bottom:1.5rem;}
+  .form-card h3{font-family:'Cormorant Garamond',serif;font-size:1.2rem;margin-bottom:1.5rem;padding-bottom:0.75rem;border-bottom:1px solid var(--gold-light);}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;}
+  .form-group{margin-bottom:1rem;}
+  label{display:block;font-size:0.7rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem;}
+  input,select{width:100%;background:var(--cream);border:1px solid rgba(201,168,76,0.3);color:var(--dark);padding:0.65rem 0.9rem;font-family:'Jost',sans-serif;font-size:0.9rem;outline:none;transition:border-color 0.2s;}
+  input:focus,select:focus{border-color:var(--gold);}
+
+  /* STRIPE PAYMENT ELEMENT */
+  #stripe-payment-wrapper{background:var(--cream);border:1px solid rgba(201,168,76,0.3);padding:1.2rem;margin-bottom:1rem;}
+  #stripe-payment-element{/* Stripe injeta aqui o formulário de pagamento */}
+
+  .stripe-info{display:flex;align-items:center;gap:0.5rem;font-size:0.72rem;color:var(--muted);margin-bottom:1rem;}
+  .stripe-info svg{flex-shrink:0;}
+
+  .place-order-btn{width:100%;background:var(--gold);border:none;color:var(--dark);padding:1.1rem;font-family:'Jost',sans-serif;font-size:0.85rem;font-weight:500;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;transition:background 0.2s;margin-top:0.5rem;display:flex;align-items:center;justify-content:center;gap:0.75rem;}
+  .place-order-btn:hover:not(:disabled){background:var(--gold-light);}
+  .place-order-btn:disabled{background:#c4b07a;cursor:not-allowed;opacity:0.7;}
+
+  .payment-error{color:var(--danger);font-size:0.8rem;margin-top:0.75rem;padding:0.75rem;background:rgba(139,58,58,0.08);border:1px solid rgba(139,58,58,0.2);display:none;}
+  .payment-error.show{display:block;}
+
+  .spinner{width:18px;height:18px;border:2px solid rgba(26,22,17,0.3);border-top-color:var(--dark);border-radius:50%;animation:spin 0.7s linear infinite;display:none;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .spinner.show{display:inline-block;}
+
+  .order-mini{background:var(--dark);color:var(--cream);padding:2rem;position:sticky;top:80px;}
+  .order-mini h3{font-family:'Cormorant Garamond',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:1.2rem;padding-bottom:0.75rem;border-bottom:1px solid rgba(201,168,76,0.2);}
+  .mini-item{display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:0.6rem;color:rgba(245,240,232,0.7);}
+
+  /* SUCCESS */
+  .success-page{text-align:center;padding:4rem 2rem;max-width:500px;margin:0 auto;}
+  .success-icon{font-size:4rem;margin-bottom:1.5rem;}
+  .success-page h2{font-family:'Cormorant Garamond',serif;font-size:2rem;font-weight:300;margin-bottom:1rem;}
+  .success-page p{color:var(--muted);font-size:0.9rem;line-height:1.7;}
+  .success-page .order-num{display:inline-block;background:var(--dark);color:var(--gold);padding:0.5rem 1.5rem;margin:1.5rem 0;font-family:'Cormorant Garamond',serif;font-size:1.3rem;letter-spacing:0.1em;}
+  .continue-btn{background:var(--dark);color:var(--gold-light);border:none;padding:0.85rem 2rem;font-family:'Jost',sans-serif;font-size:0.8rem;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;margin-top:1rem;transition:background 0.2s;}
+  .continue-btn:hover{background:var(--gold);color:var(--dark);}
+
+  /* ADMIN LOGIN */
+  .admin-overlay{position:fixed;inset:0;background:rgba(26,22,17,0.96);display:flex;align-items:center;justify-content:center;z-index:500;backdrop-filter:blur(6px);}
+  .admin-overlay.hidden{display:none;}
+  .login-box{background:var(--dark-mid);border:1px solid rgba(201,168,76,0.25);padding:3rem 2.5rem;width:100%;max-width:380px;text-align:center;animation:fadeIn 0.4s ease;}
+  .login-box .lock-icon{font-size:3rem;margin-bottom:1rem;}
+  .login-box h2{font-family:'Cormorant Garamond',serif;font-size:1.8rem;font-weight:300;color:var(--gold-light);margin-bottom:0.4rem;}
+  .login-box .login-sub{font-size:0.75rem;color:var(--muted);letter-spacing:0.1em;margin-bottom:2rem;}
+  .login-box input{background:rgba(245,240,232,0.07);border:1px solid rgba(201,168,76,0.3);color:var(--cream);padding:0.8rem 1rem;font-size:0.9rem;margin-bottom:1rem;letter-spacing:0.1em;}
+  .login-box input::placeholder{color:rgba(245,240,232,0.25);}
+  .login-box input:focus{border-color:var(--gold);}
+  .login-submit{width:100%;background:var(--gold);border:none;color:var(--dark);padding:0.9rem;font-family:'Jost',sans-serif;font-size:0.8rem;font-weight:500;letter-spacing:0.2em;text-transform:uppercase;cursor:pointer;transition:background 0.2s;margin-bottom:1rem;}
+  .login-submit:hover{background:var(--gold-light);}
+  .login-cancel{background:none;border:none;color:var(--muted);font-size:0.75rem;letter-spacing:0.1em;cursor:pointer;text-decoration:underline;font-family:'Jost',sans-serif;}
+  .login-error{color:#e07070;font-size:0.78rem;margin-bottom:0.8rem;min-height:1.2rem;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+  .shake{animation:shake 0.4s ease;}
+
+  /* ADMIN PANEL */
+  .admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;}
+  .admin-badge{font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;background:rgba(201,168,76,0.15);color:var(--gold);border:1px solid rgba(201,168,76,0.3);padding:0.2rem 0.7rem;}
+  .logout-btn{background:rgba(139,58,58,0.12);border:1px solid rgba(139,58,58,0.35);color:var(--danger);padding:0.5rem 1.2rem;font-family:'Jost',sans-serif;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:background 0.2s;}
+  .logout-btn:hover{background:rgba(139,58,58,0.28);}
+  .add-product-btn{background:var(--gold);border:none;color:var(--dark);padding:0.6rem 1.4rem;font-family:'Jost',sans-serif;font-size:0.78rem;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:background 0.2s;}
+  .add-product-btn:hover{background:var(--gold-light);}
+  .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem;}
+  .stat-card{background:var(--warm-white);border:1px solid rgba(201,168,76,0.2);padding:1.2rem;text-align:center;}
+  .stat-num{font-family:'Cormorant Garamond',serif;font-size:2rem;font-weight:300;color:var(--gold);}
+  .stat-label{font-size:0.7rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-top:0.3rem;}
+  .stock-table{width:100%;border-collapse:collapse;background:var(--warm-white);}
+  .stock-table th{background:var(--dark);color:var(--gold-light);padding:0.8rem 1rem;text-align:left;font-size:0.7rem;letter-spacing:0.15em;text-transform:uppercase;font-weight:500;}
+  .stock-table td{padding:0.8rem 1rem;border-bottom:1px solid rgba(201,168,76,0.15);font-size:0.85rem;vertical-align:middle;}
+  .stock-table tr:hover td{background:rgba(201,168,76,0.04);}
+  .stock-input{width:70px;padding:0.3rem 0.5rem;border:1px solid var(--gold-light);background:var(--cream);font-family:'Jost',sans-serif;font-size:0.85rem;text-align:center;}
+  .update-stock-btn{background:var(--dark);color:var(--gold);border:none;padding:0.3rem 0.8rem;font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;font-family:'Jost',sans-serif;transition:background 0.2s;margin-right:0.4rem;}
+  .update-stock-btn:hover{background:var(--gold);color:var(--dark);}
+  .delete-prod-btn{background:rgba(139,58,58,0.1);border:1px solid rgba(139,58,58,0.3);color:var(--danger);padding:0.3rem 0.7rem;font-size:0.7rem;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;font-family:'Jost',sans-serif;transition:background 0.2s;}
+  .delete-prod-btn:hover{background:rgba(139,58,58,0.25);}
+  .stock-bar-wrap{background:#e8e0d5;height:6px;width:100px;}
+  .stock-bar{height:6px;background:var(--gold);transition:width 0.4s;}
+  .stock-bar.low{background:#d4a017;}.stock-bar.out{background:var(--danger);}
+
+  /* MODAL ADD PRODUCT */
+  .modal-overlay{position:fixed;inset:0;background:rgba(26,22,17,0.85);display:flex;align-items:center;justify-content:center;z-index:600;backdrop-filter:blur(4px);}
+  .modal-overlay.hidden{display:none;}
+  .modal-box{background:var(--warm-white);border:1px solid rgba(201,168,76,0.3);padding:2.5rem;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;animation:fadeIn 0.3s ease;}
+  .modal-box h3{font-family:'Cormorant Garamond',serif;font-size:1.5rem;font-weight:400;margin-bottom:0.3rem;}
+  .modal-sub{font-size:0.7rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:2rem;}
+  .modal-footer{display:flex;gap:1rem;margin-top:1.5rem;}
+  .modal-save{flex:1;background:var(--gold);border:none;color:var(--dark);padding:0.85rem;font-family:'Jost',sans-serif;font-size:0.8rem;font-weight:500;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;transition:background 0.2s;}
+  .modal-save:hover{background:var(--gold-light);}
+  .modal-cancel-btn{background:none;border:1px solid rgba(201,168,76,0.3);color:var(--muted);padding:0.85rem 1.5rem;font-family:'Jost',sans-serif;font-size:0.8rem;letter-spacing:0.1em;cursor:pointer;transition:border-color 0.2s;}
+  .modal-cancel-btn:hover{border-color:var(--gold);color:var(--dark);}
+  .emoji-picker{display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.5rem;}
+  .emoji-opt{font-size:1.6rem;cursor:pointer;padding:0.25rem 0.45rem;border:2px solid transparent;border-radius:4px;transition:border-color 0.2s;line-height:1;}
+  .emoji-opt:hover{border-color:var(--gold-light);}
+  .emoji-opt.selected{border-color:var(--gold);background:rgba(201,168,76,0.12);}
+
+  /* CONFIRM DELETE */
+  .confirm-overlay{position:fixed;inset:0;background:rgba(26,22,17,0.82);display:flex;align-items:center;justify-content:center;z-index:700;}
+  .confirm-overlay.hidden{display:none;}
+  .confirm-box{background:var(--warm-white);border:1px solid rgba(201,168,76,0.3);padding:2rem;max-width:360px;width:100%;text-align:center;animation:fadeIn 0.25s ease;}
+  .confirm-box h4{font-family:'Cormorant Garamond',serif;font-size:1.3rem;margin-bottom:0.6rem;}
+  .confirm-box p{font-size:0.82rem;color:var(--muted);margin-bottom:1.5rem;line-height:1.6;}
+  .confirm-actions{display:flex;gap:0.75rem;}
+  .confirm-yes{flex:1;background:var(--danger);border:none;color:#fff;padding:0.75rem;font-family:'Jost',sans-serif;font-size:0.78rem;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;}
+  .confirm-no{flex:1;background:none;border:1px solid rgba(201,168,76,0.3);color:var(--muted);padding:0.75rem;font-family:'Jost',sans-serif;font-size:0.78rem;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;}
+  .confirm-no:hover{border-color:var(--gold);color:var(--dark);}
+
+  .toast{position:fixed;bottom:2rem;right:2rem;background:var(--dark);color:var(--gold-light);padding:0.9rem 1.5rem;font-size:0.8rem;letter-spacing:0.05em;border-left:3px solid var(--gold);z-index:999;transform:translateX(140%);transition:transform 0.3s ease;}
+  .toast.show{transform:translateX(0);}
+
+  textarea{width:100%;background:var(--cream);border:1px solid rgba(201,168,76,0.3);color:var(--dark);padding:0.65rem 0.9rem;font-family:'Jost',sans-serif;font-size:0.9rem;outline:none;transition:border-color 0.2s;resize:vertical;min-height:80px;}
+  textarea:focus{border-color:var(--gold);}
+</style>
+</head>
+<body>
+
+<!-- ADMIN LOGIN -->
+<div class="admin-overlay hidden" id="admin-overlay">
+  <div class="login-box" id="login-box">
+    <div class="lock-icon">🔐</div>
+    <h2>Área Restrita</h2>
+    <p class="login-sub">Acesso exclusivo para administradores</p>
+    <div class="login-error" id="login-error"></div>
+    <input type="password" id="admin-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-submit" onclick="doLogin()">Entrar no Painel</button><br>
+    <button class="login-cancel" onclick="cancelLogin()">← Voltar à loja</button>
+  </div>
+</div>
+
+<!-- MODAL: NOVA VELA -->
+<div class="modal-overlay hidden" id="modal-add">
+  <div class="modal-box">
+    <h3>Nova Vela</h3>
+    <div class="modal-sub">Adicionar produto ao catálogo</div>
+    <div class="form-group"><label>Nome da Vela *</label><input type="text" id="np-name" placeholder="ex: Gardénia & Musc"></div>
+    <div class="form-group"><label>Descrição *</label><textarea id="np-desc" placeholder="Descreva o aroma..."></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label>Categoria *</label>
+        <select id="np-cat">
+          <option value="relaxante">Relaxante</option><option value="floral">Floral</option>
+          <option value="madeira">Madeira</option><option value="citrico">Cítrico</option>
+          <option value="especiaria">Especiaria</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Preço (€) *</label><input type="number" id="np-price" placeholder="19.90" step="0.01" min="0.01"></div>
+    </div>
+    <div class="form-group"><label>Stock Inicial *</label><input type="number" id="np-stock" placeholder="20" min="0"></div>
+    <div class="form-group"><label>Ícone</label><div class="emoji-picker" id="emoji-picker"></div></div>
+    <div class="modal-footer">
+      <button class="modal-cancel-btn" onclick="closeModal()">Cancelar</button>
+      <button class="modal-save" onclick="saveNewProduct()">✦ Adicionar Vela</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRMAR EXCLUSÃO -->
+<div class="confirm-overlay hidden" id="confirm-overlay">
+  <div class="confirm-box">
+    <h4>Excluir Produto</h4>
+    <p id="confirm-msg">Tem a certeza?</p>
+    <div class="confirm-actions">
+      <button class="confirm-no" onclick="closeConfirm()">Cancelar</button>
+      <button class="confirm-yes" onclick="confirmDelete()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Lumi<span>ère</span></div>
+  <div class="nav-right">
+    <button class="nav-btn active" id="nav-shop" onclick="showPage('shop')">Loja</button>
+    <button class="nav-btn" id="nav-admin" onclick="requestAdmin()">⚙ Admin</button>
+    <button class="cart-btn" onclick="showPage('cart')">🕯 Carrinho <span class="cart-count" id="cart-count">0</span></button>
+  </div>
+</nav>
+
+<!-- SHOP -->
+<div class="page active" id="page-shop">
+  <div class="hero">
+    <div class="hero-tag">✦ Artesanal · Natural · Aromático</div>
+    <h1>Velas que <em>iluminam</em><br>a alma</h1>
+    <p>Criadas à mão com cera de soja e óleos essenciais puros</p>
+  </div>
+  <div class="section">
+    <div class="section-title">Coleção</div>
+    <div class="section-sub">Todas as velas</div>
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterProducts('all',this)">Todas</button>
+      <button class="filter-btn" onclick="filterProducts('relaxante',this)">Relaxante</button>
+      <button class="filter-btn" onclick="filterProducts('floral',this)">Floral</button>
+      <button class="filter-btn" onclick="filterProducts('madeira',this)">Madeira</button>
+      <button class="filter-btn" onclick="filterProducts('citrico',this)">Cítrico</button>
+      <button class="filter-btn" onclick="filterProducts('especiaria',this)">Especiaria</button>
+    </div>
+    <div class="products-grid" id="products-grid"></div>
+  </div>
+</div>
+
+<!-- CART -->
+<div class="page" id="page-cart">
+  <div class="section">
+    <div class="section-title">Carrinho</div>
+    <div class="section-sub">Os seus produtos selecionados</div>
+    <div id="cart-content"></div>
+  </div>
+</div>
+
+<!-- CHECKOUT COM STRIPE -->
+<div class="page" id="page-checkout">
+  <div class="section">
+    <div class="section-title">Finalizar Compra</div>
+    <div class="section-sub">Pagamento seguro via Stripe</div>
+    <div class="checkout-layout">
+      <div>
+        <div class="form-card">
+          <h3>📦 Dados de Entrega</h3>
+          <div class="form-row">
+            <div class="form-group"><label>Nome *</label><input type="text" id="f-nome" placeholder="Maria"></div>
+            <div class="form-group"><label>Apelido</label><input type="text" id="f-apelido" placeholder="Silva"></div>
+          </div>
+          <div class="form-group"><label>Email * (para recibo)</label><input type="email" id="f-email" placeholder="maria@exemplo.com"></div>
+          <div class="form-group"><label>Telefone</label><input type="tel" id="f-tel" placeholder="+351 912 345 678"></div>
+          <div class="form-group"><label>Morada *</label><input type="text" id="f-morada" placeholder="Rua das Flores, 42"></div>
+          <div class="form-row">
+            <div class="form-group"><label>Código Postal</label><input type="text" id="f-cp" placeholder="3500-000"></div>
+            <div class="form-group"><label>Cidade</label><input type="text" id="f-cidade" placeholder="Viseu"></div>
+          </div>
+        </div>
+
+        <div class="form-card">
+          <h3>💳 Pagamento Seguro</h3>
+
+          <!-- Informação de segurança -->
+          <div class="stripe-info">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9b8f7e" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Pagamento encriptado e seguro via Stripe. Nunca armazenamos dados do seu cartão.
+          </div>
+
+          <!-- O Stripe injeta aqui o formulário de pagamento (cartão, MB Way, etc.) -->
+          <div id="stripe-payment-wrapper">
+            <div id="stripe-payment-element">
+              <div style="text-align:center;padding:2rem;color:var(--muted);font-size:0.85rem;">
+                A carregar formulário de pagamento...
+              </div>
+            </div>
+          </div>
+
+          <div class="payment-error" id="payment-error"></div>
+
+          <button class="place-order-btn" id="place-order-btn" onclick="submitPayment()">
+            <span class="spinner" id="pay-spinner"></span>
+            <span id="pay-btn-text">✦ Pagar e Confirmar Pedido</span>
+          </button>
+
+          <p style="font-size:0.7rem;color:var(--muted);text-align:center;margin-top:1rem;">
+            Ao confirmar, aceita os nossos termos de venda. O montante só é debitado após confirmação.
+          </p>
+        </div>
+      </div>
+      <div class="order-mini" id="order-mini"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div class="page" id="page-success">
+  <div class="section">
+    <div class="success-page">
+      <div class="success-icon">🕯</div>
+      <h2>Pagamento Confirmado!</h2>
+      <p>O seu pagamento foi processado com sucesso. Recebeu um recibo no email.</p>
+      <div class="order-num" id="success-order-num">#LM00000</div>
+      <p>Entrega em <strong>2–4 dias úteis</strong>. Obrigado por escolher a Lumière.</p><br>
+      <button class="continue-btn" onclick="showPage('shop')">Continuar a Comprar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div class="page" id="page-admin">
+  <div class="section">
+    <div class="admin-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:0.3rem">
+          <div class="section-title" style="margin:0">Gestão de Estoque</div>
+          <span class="admin-badge">Admin</span>
+        </div>
+        <div class="section-sub" style="margin:0">Painel de controlo · Lumière</div>
+      </div>
+      <div style="display:flex;gap:0.75rem;align-items:center">
+        <button class="add-product-btn" onclick="openAddModal()">+ Nova Vela</button>
+        <button class="logout-btn" onclick="logoutAdmin()">Sair</button>
+      </div>
+    </div>
+    <div class="stats-row" id="stats-row"></div>
+    <div style="overflow-x:auto">
+      <table class="stock-table">
+        <thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Stock</th><th>Nível</th><th>Ações</th></tr></thead>
+        <tbody id="stock-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================
+// ⚙️  CONFIGURAÇÃO
+// =====================================================
+const STRIPE_PUBLIC_KEY = 'pk_test_51TE3EnIxFLE0nmKhatCgJWymPOnAbdFQdCL45cFDaQTeCpQZlV6Z5RpjY2Q9lNH4fKvaFQ4jfHLsrbZpGyGaF0gA00qLoeaGBt';
+
+
+const ADMIN_PASSWORD = 'lumiere2024';
+
+// === STATE ===
+let stripe, stripeElements, paymentElement;
+let isAdmin = false, pendingDeleteId = null, selectedEmoji = '🕯', nextId = 9;
+let currentFilter = 'all', cart = [];
+
+const EMOJIS = ['🕯','🌿','🌸','🪵','🍋','✨','🌱','🌺','🍂','🌻','🌙','⭐','🌊','🍃','🌹','🔥','💐','🏵️','🌾','🫧','🍀','🌴','🧡','🤍','🌼'];
+
+let products = [
+  {id:1,name:'Lavanda & Baunilha',cat:'relaxante',emoji:'🌿',price:18.90,stock:24,desc:'Aroma suave e reconfortante, ideal para relaxar ao fim do dia.'},
+  {id:2,name:'Rosa & Jasmim',cat:'floral',emoji:'🌸',price:22.50,stock:15,desc:'Delicada mistura floral com toque cremoso e duradouro.'},
+  {id:3,name:'Cedro & Sândalo',cat:'madeira',emoji:'🪵',price:24.90,stock:8,desc:'Madeiras quentes e terrosas que evocam florestas serenas.'},
+  {id:4,name:'Limão & Menta',cat:'citrico',emoji:'🍋',price:16.90,stock:30,desc:'Frescura cítrica com toque mentolado, energizante e vivo.'},
+  {id:5,name:'Canela & Cravo',cat:'especiaria',emoji:'✨',price:19.90,stock:3,desc:'Especiarias quentes para criar uma atmosfera aconchegante.'},
+  {id:6,name:'Eucalipto & Chá',cat:'relaxante',emoji:'🌱',price:21.00,stock:18,desc:'Pureza e clareza num aroma fresco e medicinal.'},
+  {id:7,name:'Peônia & Âmbar',cat:'floral',emoji:'🌺',price:26.90,stock:0,desc:'Flor exuberante com base âmbar rica e sensual.'},
+  {id:8,name:'Patchouli & Vetiver',cat:'madeira',emoji:'🍂',price:23.50,stock:12,desc:'Terra, musgo e madeira — profundo e misterioso.'},
+];
+
+// === HELPERS ===
+function catColor(c){return{relaxante:'#e8f0e8',floral:'#f5e8f0',madeira:'#f0ebe0',citrico:'#f5f0e0',especiaria:'#f0e8e0'}[c]||'#f5f0e8';}
+function catLabel(c){return{relaxante:'Relaxante',floral:'Floral',madeira:'Madeira',citrico:'Cítrico',especiaria:'Especiaria'}[c]||c;}
+function fmt(v){return Number(v).toFixed(2).replace('.',',');}
+
+// === ADMIN ===
+function requestAdmin(){
+  if(isAdmin){showPage('admin');return;}
+  document.getElementById('admin-pass').value='';
+  document.getElementById('login-error').textContent='';
+  document.getElementById('admin-overlay').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('admin-pass').focus(),150);
+}
+function doLogin(){
+  const pass=document.getElementById('admin-pass').value;
+  if(pass===ADMIN_PASSWORD){
+    isAdmin=true;document.getElementById('admin-overlay').classList.add('hidden');
+    showPage('admin');showToast('✓ Bem-vindo, administrador');
+  } else {
+    document.getElementById('login-error').textContent='Senha incorreta. Tente novamente.';
+    const box=document.getElementById('login-box');
+    box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
+    document.getElementById('admin-pass').value='';
+  }
+}
+function cancelLogin(){document.getElementById('admin-overlay').classList.add('hidden');}
+function logoutAdmin(){isAdmin=false;showPage('shop');showToast('Sessão encerrada');}
+
+// === PRODUCTS ===
+function renderProducts(){
+  const grid=document.getElementById('products-grid');
+  const list=currentFilter==='all'?products:products.filter(p=>p.cat===currentFilter);
+  if(!list.length){grid.innerHTML='<p style="color:var(--muted);font-style:italic;padding:2rem 0">Nenhuma vela nesta categoria.</p>';return;}
+  grid.innerHTML=list.map(p=>{
+    const st=p.stock===0?'out':p.stock<=5?'low':'ok';
+    const sl=p.stock===0?'Esgotado':p.stock<=5?`Últimas ${p.stock}`:`${p.stock} un.`;
+    return `<div class="product-card">
+      <div class="product-img" style="background:${catColor(p.cat)}">${p.emoji}
+        <span class="stock-badge stock-${st}">${sl}</span>
+      </div>
+      <div class="product-info">
+        <div class="product-category">${catLabel(p.cat)}</div>
+        <div class="product-name">${p.name}</div>
+        <div class="product-desc">${p.desc}</div>
+        <div class="product-footer">
+          <div class="product-price">${fmt(p.price)}<span> €</span></div>
+          <button class="add-btn" onclick="addToCart(${p.id})" ${p.stock===0?'disabled':''}>${p.stock===0?'Esgotado':'+ Carrinho'}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function filterProducts(cat,btn){
+  currentFilter=cat;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderProducts();
+}
+
+// === CART ===
+function addToCart(id){
+  const p=products.find(x=>x.id===id);if(!p||p.stock===0)return;
+  const ex=cart.find(x=>x.id===id);
+  if(ex){if(ex.qty>=p.stock){showToast('Sem mais estoque disponível');return;}ex.qty++;}
+  else cart.push({...p,qty:1});
+  updateCartCount();showToast(`${p.emoji} ${p.name} adicionado`);
+}
+function updateCartCount(){document.getElementById('cart-count').textContent=cart.reduce((s,i)=>s+i.qty,0);}
+
+function renderCart(){
+  const div=document.getElementById('cart-content');
+  if(!cart.length){div.innerHTML=`<div class="empty-cart"><div class="big">🕯</div><p>O seu carrinho está vazio</p><br><button class="continue-btn" onclick="showPage('shop')">Ver Produtos</button></div>`;return;}
+  const sub=cart.reduce((s,i)=>s+i.price*i.qty,0),sh=sub>=40?0:4.90;
+  div.innerHTML=`<div class="cart-layout">
+    <div class="cart-items">${cart.map(i=>`
+      <div class="cart-item">
+        <div class="cart-item-emoji">${i.emoji}</div>
+        <div class="cart-item-info">
+          <div class="cart-item-name">${i.name}</div>
+          <div class="cart-item-cat">${catLabel(i.cat)}</div>
+          <div class="qty-control">
+            <button class="qty-btn" onclick="changeQty(${i.id},-1)">−</button>
+            <span class="qty-num">${i.qty}</span>
+            <button class="qty-btn" onclick="changeQty(${i.id},1)">+</button>
+          </div>
+        </div>
+        <div>
+          <div class="cart-item-price">${fmt(i.price*i.qty)} €</div>
+          <button class="remove-btn" onclick="removeItem(${i.id})">✕</button>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="order-summary">
+      <div class="summary-title">Resumo do Pedido</div>
+      <div class="summary-line"><span>Subtotal</span><span>${fmt(sub)} €</span></div>
+      <div class="summary-line"><span>Envio</span><span>${sh===0?'Grátis':fmt(sh)+' €'}</span></div>
+      ${sh>0?`<div style="font-size:0.7rem;color:rgba(245,240,232,0.4);margin-bottom:0.5rem">Portes grátis acima de 40,00 €</div>`:''}
+      <div class="coupon-area"><input class="coupon-input" id="coupon-in" placeholder="Código promocional"><button class="coupon-btn" onclick="applyCoupon()">Aplicar</button></div>
+      <div class="summary-total"><span>Total</span><span>${fmt(sub+sh)} €</span></div>
+      <button class="checkout-btn" onclick="goCheckout()">Finalizar Compra →</button>
+    </div>
+  </div>`;
+}
+function changeQty(id,delta){
+  const item=cart.find(x=>x.id===id),prod=products.find(x=>x.id===id);if(!item)return;
+  item.qty+=delta;
+  if(item.qty<=0)cart=cart.filter(x=>x.id!==id);
+  else if(item.qty>prod.stock){item.qty=prod.stock;showToast('Limite de estoque atingido');}
+  updateCartCount();renderCart();
+}
+function removeItem(id){cart=cart.filter(x=>x.id!==id);updateCartCount();renderCart();}
+function applyCoupon(){
+  const c=document.getElementById('coupon-in').value.trim().toUpperCase();
+  showToast(c==='LUMIERE10'?'✓ Desconto de 10% aplicado!':'Código inválido ou expirado');
+}
+
+// === CHECKOUT COM STRIPE ===
+async function goCheckout(){
+  if(!cart.length)return;
+  const nome=document.getElementById('f-nome')?document.getElementById('f-nome').value:'';
+  renderOrderMini();
+  showPage('checkout');
+  await initStripePayment();
+}
+
+function renderOrderMini(){
+  const sub=cart.reduce((s,i)=>s+i.price*i.qty,0),sh=sub>=40?0:4.90;
+  document.getElementById('order-mini').innerHTML=`<h3>O Seu Pedido</h3>
+    ${cart.map(i=>`<div class="mini-item"><span>${i.emoji} ${i.name} ×${i.qty}</span><span>${fmt(i.price*i.qty)} €</span></div>`).join('')}
+    <div class="mini-item" style="margin-top:0.8rem;padding-top:0.8rem;border-top:1px solid rgba(201,168,76,0.2)"><span>Envio</span><span>${sh===0?'Grátis':fmt(sh)+' €'}</span></div>
+    <div class="mini-item" style="color:var(--gold-light);font-family:'Cormorant Garamond',serif;font-size:1.2rem;margin-top:0.5rem"><span>Total</span><span>${fmt(sub+sh)} €</span></div>`;
+}
+
+async function initStripePayment(){
+  // Inicializa o Stripe com a chave pública
+  if(!stripe) stripe = Stripe(STRIPE_PUBLIC_KEY);
+
+  const email=document.getElementById('f-email').value||'cliente@lumiere.pt';
+
+  try {
+    // Pede ao servidor (Netlify Function) para criar o PaymentIntent
+    const res = await fetch('/.netlify/functions/create-payment', {
+      method: 'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        items: cart.map(i=>({id:i.id, name:i.name, qty:i.qty})),
+        customerEmail: email,
+      }),
+    });
+
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error||'Erro ao iniciar pagamento');
+
+    // Cria os Elements do Stripe com o clientSecret
+    stripeElements = stripe.elements({
+      clientSecret: data.clientSecret,
+      appearance: {
+        theme: 'flat',
+        variables: {
+          colorPrimary: '#c9a84c',
+          colorBackground: '#f5f0e8',
+          colorText: '#1a1611',
+          colorDanger: '#8b3a3a',
+          fontFamily: 'Jost, sans-serif',
+          borderRadius: '0px',
+          spacingUnit: '4px',
+        },
+        rules: {
+          '.Input': { border: '1px solid rgba(201,168,76,0.4)', padding: '10px 14px' },
+          '.Input:focus': { border: '1px solid #c9a84c', boxShadow: 'none' },
+          '.Label': { fontSize: '11px', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#9b8f7e' },
+        }
+      },
+    });
+
+    // Monta o Payment Element (suporta cartão, MB Way se ativo no Stripe, etc.)
+    paymentElement = stripeElements.create('payment');
+    paymentElement.mount('#stripe-payment-element');
+
+  } catch(err) {
+    document.getElementById('stripe-payment-element').innerHTML=
+      `<div style="color:var(--danger);font-size:0.85rem;padding:1rem;background:rgba(139,58,58,0.08);border:1px solid rgba(139,58,58,0.2)">
+        ⚠ Erro ao carregar pagamento: ${err.message}<br>
+        <small>Verifica se a chave Stripe está configurada corretamente.</small>
+      </div>`;
+  }
+}
+
+async function submitPayment(){
+  const nome=document.getElementById('f-nome').value.trim();
+  const email=document.getElementById('f-email').value.trim();
+  const morada=document.getElementById('f-morada').value.trim();
+  if(!nome||!email||!morada){showToast('⚠ Preencha nome, email e morada');return;}
+  if(!stripeElements){showToast('⚠ Formulário de pagamento não carregado');return;}
+
+  // Mostra spinner, desativa botão
+  const btn=document.getElementById('place-order-btn');
+  const spinner=document.getElementById('pay-spinner');
+  const btnText=document.getElementById('pay-btn-text');
+  const errDiv=document.getElementById('payment-error');
+
+  btn.disabled=true;
+  spinner.classList.add('show');
+  btnText.textContent='A processar...';
+  errDiv.classList.remove('show');
+
+  const cidade=document.getElementById('f-cidade').value||'';
+  const cp=document.getElementById('f-cp').value||'';
+
+  const {error} = await stripe.confirmPayment({
+    elements: stripeElements,
+    confirmParams: {
+      return_url: window.location.href, // redireciona de volta após 3D Secure se necessário
+      receipt_email: email,
+      shipping: {
+        name: nome+' '+(document.getElementById('f-apelido').value||''),
+        address: {
+          line1: morada,
+          postal_code: cp,
+          city: cidade,
+          country: 'PT',
+        },
+      },
+    },
+    redirect: 'if_required', // só redireciona se necessário (ex: 3D Secure)
+  });
+
+  if(error){
+    // Mostra o erro do Stripe traduzido
+    errDiv.textContent = traduzirErroStripe(error);
+    errDiv.classList.add('show');
+    btn.disabled=false;
+    spinner.classList.remove('show');
+    btnText.textContent='✦ Pagar e Confirmar Pedido';
+  } else {
+    // Pagamento bem-sucedido!
+    cart.forEach(item=>{const p=products.find(x=>x.id===item.id);if(p)p.stock=Math.max(0,p.stock-item.qty);});
+    const orderNum='#LM'+String(Math.floor(10000+Math.random()*90000));
+    document.getElementById('success-order-num').textContent=orderNum;
+    cart=[];updateCartCount();renderProducts();if(isAdmin)renderStockTable();
+    showPage('success');
+  }
+}
+
+function traduzirErroStripe(error){
+  // Traduz os erros mais comuns do Stripe para português
+  const map={
+    'card_declined':'Cartão recusado. Verifique os dados ou use outro cartão.',
+    'insufficient_funds':'Saldo insuficiente no cartão.',
+    'incorrect_cvc':'Código de segurança (CVV) incorreto.',
+    'expired_card':'O cartão está expirado.',
+    'incorrect_number':'Número de cartão inválido.',
+    'processing_error':'Erro ao processar. Tente novamente.',
+  };
+  if(error.code&&map[error.code]) return map[error.code];
+  return error.message||'Ocorreu um erro no pagamento. Tente novamente.';
+}
+
+// === ADMIN TABLE ===
+function renderStockTable(){
+  if(!isAdmin)return;
+  const total=products.reduce((s,p)=>s+p.stock,0);
+  const val=products.reduce((s,p)=>s+p.price*p.stock,0);
+  const low=products.filter(p=>p.stock>0&&p.stock<=5).length;
+  const out=products.filter(p=>p.stock===0).length;
+  document.getElementById('stats-row').innerHTML=`
+    <div class="stat-card"><div class="stat-num">${products.length}</div><div class="stat-label">Produtos</div></div>
+    <div class="stat-card"><div class="stat-num">${total}</div><div class="stat-label">Unidades</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--danger)">${out}</div><div class="stat-label">Esgotados</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:#d4a017">${low}</div><div class="stat-label">Stock Baixo</div></div>
+    <div class="stat-card"><div class="stat-num" style="font-size:1.3rem">${fmt(val)} €</div><div class="stat-label">Valor em Stock</div></div>`;
+  const mx=Math.max(...products.map(p=>p.stock),1);
+  document.getElementById('stock-body').innerHTML=products.map(p=>{
+    const pct=Math.round((p.stock/mx)*100);
+    const bc=p.stock===0?'out':p.stock<=5?'low':'';
+    return `<tr>
+      <td>${p.emoji} <strong>${p.name}</strong></td>
+      <td>${catLabel(p.cat)}</td>
+      <td>${fmt(p.price)} €</td>
+      <td><input type="number" class="stock-input" id="si-${p.id}" value="${p.stock}" min="0"></td>
+      <td>
+        <div class="stock-bar-wrap"><div class="stock-bar ${bc}" style="width:${pct}%"></div></div>
+        <span style="font-size:0.7rem;color:var(--muted);display:block;margin-top:2px">${p.stock===0?'Esgotado':p.stock<=5?'Baixo':'OK'}</span>
+      </td>
+      <td>
+        <button class="update-stock-btn" onclick="updateStock(${p.id})">Salvar</button>
+        <button class="delete-prod-btn" onclick="askDelete(${p.id})">✕ Excluir</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function updateStock(id){
+  const p=products.find(x=>x.id===id);
+  p.stock=Math.max(0,parseInt(document.getElementById('si-'+id).value)||0);
+  renderStockTable();renderProducts();showToast(`Stock de "${p.name}" → ${p.stock} un.`);
+}
+
+// === DELETE ===
+function askDelete(id){
+  pendingDeleteId=id;
+  const p=products.find(x=>x.id===id);
+  document.getElementById('confirm-msg').textContent=`Tem a certeza que deseja remover "${p.emoji} ${p.name}"? Ação irreversível.`;
+  document.getElementById('confirm-overlay').classList.remove('hidden');
+}
+function closeConfirm(){document.getElementById('confirm-overlay').classList.add('hidden');pendingDeleteId=null;}
+function confirmDelete(){
+  if(!pendingDeleteId)return;
+  const p=products.find(x=>x.id===pendingDeleteId);
+  products=products.filter(x=>x.id!==pendingDeleteId);
+  cart=cart.filter(x=>x.id!==pendingDeleteId);
+  updateCartCount();renderStockTable();renderProducts();
+  closeConfirm();showToast(`"${p.name}" removida do catálogo`);
+}
+
+// === ADD PRODUCT ===
+function openAddModal(){
+  selectedEmoji='🕯';
+  ['np-name','np-desc','np-price','np-stock'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('np-cat').value='relaxante';
+  document.getElementById('emoji-picker').innerHTML=EMOJIS.map(e=>
+    `<span class="emoji-opt${e===selectedEmoji?' selected':''}" onclick="selectEmoji('${e}',this)">${e}</span>`).join('');
+  document.getElementById('modal-add').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('np-name').focus(),100);
+}
+function selectEmoji(e,el){
+  selectedEmoji=e;
+  document.querySelectorAll('.emoji-opt').forEach(x=>x.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function closeModal(){document.getElementById('modal-add').classList.add('hidden');}
+function saveNewProduct(){
+  const name=document.getElementById('np-name').value.trim();
+  const desc=document.getElementById('np-desc').value.trim();
+  const price=parseFloat(document.getElementById('np-price').value);
+  const stock=parseInt(document.getElementById('np-stock').value)||0;
+  const cat=document.getElementById('np-cat').value;
+  if(!name){showToast('⚠ Insira o nome da vela');return;}
+  if(!desc){showToast('⚠ Insira a descrição');return;}
+  if(!price||price<=0){showToast('⚠ Insira um preço válido');return;}
+  products.push({id:nextId++,name,desc,cat,emoji:selectedEmoji,price,stock});
+  closeModal();renderStockTable();renderProducts();
+  showToast(`✓ "${name}" adicionada ao catálogo`);
+}
+
+// === NAV ===
+function showPage(name){
+  if(name==='admin'&&!isAdmin){requestAdmin();return;}
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  if(name==='shop')document.getElementById('nav-shop').classList.add('active');
+  if(name==='admin')document.getElementById('nav-admin').classList.add('active');
+  if(name==='cart')renderCart();
+  if(name==='admin')renderStockTable();
+  window.scrollTo(0,0);
+}
+
+// === TOAST ===
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+renderProducts();
+</script>
+</body>
+</html>

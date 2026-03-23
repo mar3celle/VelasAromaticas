@@ -1,0 +1,8 @@
+{
+  "name": "lumiere-velas",
+  "version": "1.0.0",
+  "description": "Loja Lumière — Velas Aromáticas",
+  "dependencies": {
+    "stripe": "^14.0.0"
+  }
+}
